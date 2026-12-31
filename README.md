@@ -1,0 +1,22 @@
+# PC-MONITOR-IOS
+
+PC Monitor 3.0 的 iOS 客户端（SwiftUI，iOS 17+，bundle id `com.pcmonitor.app`）源码，以及用 GitHub Actions（macos-15 runner）构建**未签名 IPA** 的流水线。
+
+## 目录
+
+- `project.yml`：XcodeGen 工程描述（版本号、bundle id、Entitlements 等）
+- `PCMonitor/`：SwiftUI 源码（App / Networking / Models / Screens / Design / Clipboard / Push / Security）
+- `Config/PCMonitor.entitlements`：Entitlements
+- `scripts/build_ios.sh`：本地 macOS 构建脚本（可选）
+- `.github/workflows/ios-build.yml`：push 到 main 自动 `xcodegen generate` → `xcodebuild`（Release / iphoneos / 无签名）→ 打 `Payload` 成 IPA → 上传 artifact 并把 IPA 回填到 `ipa/`
+- `ipa/`：构建产物（未签名 IPA，需用自己的证书重签后安装）
+
+## 最新版本
+
+- v3.8.1（build 39）：默认服务器改为 `https://pc3.3332626.xyz` 并自动迁移旧默认地址 `pc.3332626.xyz`；TLS 信任代理补 task 级回调（修复局域网自签证书直连报 TLS 错误）；远程控制新增「屏幕息屏」卡片（息屏 / 亮屏）。
+- v3.7.7（build 38）：自动登录 / 刷新令牌静默轮换 / Keychain 凭据。
+
+## 说明
+
+- 未签名 IPA 无法直接安装，需用 Apple 开发者证书（Sideloadly / AltStore / Xcode 等）重签。
+- 旧域名 `pc.3332626.xyz` 的隧道已下线，请使用 `https://pc3.3332626.xyz`。
