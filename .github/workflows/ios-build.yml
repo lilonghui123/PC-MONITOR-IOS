@@ -1,0 +1,86 @@
+name: iOS Build (unsigned IPA)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'ipa/**'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Show toolchain versions
+        run: |
+          xcodebuild -version
+          xcodegen --version
+          sw_vers
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (Release, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project PCMonitor.xcodeproj \
+            -scheme PCMonitor \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build | tail -n 60
+
+      - name: Package unsigned IPA
+        id: package
+        run: |
+          set -euo pipefail
+          APP="build/Build/Products/Release-iphoneos/PCMonitor.app"
+          ls -la "$APP"
+          VER=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          echo "version=$VER build=$BUILD"
+          rm -rf Payload PCMonitor-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry "PCMonitor-unsigned.ipa" Payload
+          mkdir -p ipa
+          IPA="ipa/PCMonitor-${VER}-unsigned.ipa"
+          cp "PCMonitor-unsigned.ipa" "$IPA"
+          ls -la "$IPA"
+          shasum -a 256 "$IPA"
+          echo "ipa=$IPA" >> "$GITHUB_OUTPUT"
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PCMonitor-${{ steps.package.outputs.ver }}-unsigned-ipa
+          path: ${{ steps.package.outputs.ipa }}
+
+      - name: Commit IPA back to ipa/
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "${{ steps.package.outputs.ipa }}"
+          if git diff --cached --quiet; then
+            echo "ipa unchanged"
+            exit 0
+          fi
+          git commit -m "build: unsigned IPA v${{ steps.package.outputs.ver }}"
+          git pull --rebase --autostash origin main || true
+          git push origin HEAD:main
