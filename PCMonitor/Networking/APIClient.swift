@@ -20,13 +20,22 @@ enum APIError: LocalizedError {
 /// 同时实现 session 级与 task 级回调：URLSessionWebSocketTask 在个别系统版本上只会回调 task 级方法，
 /// 只写 session 级会出现 "A TLS error caused the secure connection to fail."（-1200）
 final class TLSTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
+    /// 诊断记录：最近一次收到的认证挑战（排查 -1200 用，会附在报错文字后面）
+    static var lastChallenge = "未触发"
+
     private func handle(_ challenge: URLAuthenticationChallenge,
                         _ completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-        guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+        let method = challenge.protectionSpace.authenticationMethod
+        guard method == NSURLAuthenticationMethodServerTrust,
               let trust = challenge.protectionSpace.serverTrust else {
+            TLSTrustDelegate.lastChallenge = "非证书挑战(\(method))"
             completionHandler(.performDefaultHandling, nil)
             return
         }
+        var cfErr: CFError?
+        let trusted = SecTrustEvaluateWithError(trust, &cfErr)
+        let reason: String = cfErr.map { (CFErrorCopyDescription($0) as String?) ?? "-" } ?? "-"
+        TLSTrustDelegate.lastChallenge = "已放行(系统评估=\(trusted ? 1 : 0) \(reason.prefix(60)))"
         completionHandler(.useCredential, URLCredential(trust: trust))
     }
 
@@ -124,7 +133,11 @@ final class APIClient {
         } catch let err as APIError {
             throw err
         } catch {
-            throw APIError.transport(error.localizedDescription)
+            let ns = error as NSError
+            let cfDomain = (ns.userInfo["_kCFStreamErrorDomainKey"] as? Int).map(String.init) ?? "-"
+            let cfCode = (ns.userInfo["_kCFStreamErrorCodeKey"] as? Int).map(String.init) ?? "-"
+            let diag = "[\(ns.code) cf=\(cfDomain)/\(cfCode) 证书挑战=\(TLSTrustDelegate.lastChallenge)]"
+            throw APIError.transport("\(error.localizedDescription) \(diag)")
         }
     }
 
