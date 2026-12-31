@@ -13,6 +13,7 @@ PC Monitor 3.0 的 iOS 客户端（SwiftUI，iOS 17+，bundle id `com.pcmonitor.
 
 ## 最新版本
 
+- v3.9.5（build 43）：3.9.4 的贴底通栏导航栏并入本版；Info.plist 增加 ATS 豁免（NSAllowsArbitraryLoads / NSAllowsLocalNetworking）与 NSLocalNetworkUsageDescription；TLS 信任代理先 SecTrustEvaluateWithError 再放行自签证书，并把 NSURLError/CFStream 码与证书挑战状态附在报错文字里便于定位 -1200。
 - v3.9.4（build 42）：底部导航栏从悬浮圆角胶囊改为贴底通栏实底导航栏（顶部细分隔线、等宽 6 项、点击切换）。
 - v3.9.3（build 41）：去掉液态玻璃效果，卡片/底栏/页面背景改为与 Android 一致的纯色扁平样式。
 - v3.9.2（build 40）：默认服务器改为 `https://pc3.3332626.xyz` 并自动迁移旧默认地址 `pc.3332626.xyz`；TLS 信任代理补 task 级回调（修复局域网自签证书直连报 TLS 错误）；远程控制新增「屏幕息屏」卡片（息屏 / 亮屏）。
