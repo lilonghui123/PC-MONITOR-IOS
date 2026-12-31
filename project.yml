@@ -17,8 +17,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pcmonitor.app
         PRODUCT_NAME: PCMonitor
-        MARKETING_VERSION: "3.9.5"
-        CURRENT_PROJECT_VERSION: "43"
+        MARKETING_VERSION: "3.9.6"
+        CURRENT_PROJECT_VERSION: "44"
         INFOPLIST_KEY_CFBundleDisplayName: "PC Monitor"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSFaceIDUsageDescription: "用于解锁应用并保护设备数据"

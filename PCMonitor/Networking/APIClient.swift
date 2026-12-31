@@ -16,12 +16,49 @@ enum APIError: LocalizedError {
     }
 }
 
-/// 允许自签证书（局域网直连场景）；走 Cloudflare 公网域名时是有效证书，不受影响
-/// 同时实现 session 级与 task 级回调：URLSessionWebSocketTask 在个别系统版本上只会回调 task 级方法，
-/// 只写 session 级会出现 "A TLS error caused the secure connection to fail."（-1200）
+/// 允许局域网自签证书；走 Cloudflare 公网域名时是系统信任的有效证书，不受影响。
+/// iOS 26 实测：系统评估失败（"certificate is not trusted"）时直接 useCredential(URLCredential(trust:))
+/// 会被 URLSession 忽略并继续报 -1200，所以这里把锚定证书换成内置的「PC Monitor Local CA」再评估一次，
+/// 评估通过后 useCredential 才生效（等价于证书固定 pinning，用户无需在手机上装描述文件）。
+/// 同时实现 session 级与 task 级回调：URLSessionWebSocketTask 在个别系统版本上只会回调 task 级方法。
 final class TLSTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelegate {
     /// 诊断记录：最近一次收到的认证挑战（排查 -1200 用，会附在报错文字后面）
     static var lastChallenge = "未触发"
+
+    /// 服务端自签 CA「PC Monitor Local CA」证书（与 5.3 /mnt/data_sda3/pcmonitor3/certs/ca.crt 一致，10 年有效）
+    static let localCAPEM = """
+-----BEGIN CERTIFICATE-----
+MIIDVzCCAj+gAwIBAgIUMbo9HIwGKFrG8YtQNGVZ0UcbU/swDQYJKoZIhvcNAQEL
+BQAwMzEcMBoGA1UEAwwTUEMgTW9uaXRvciBMb2NhbCBDQTETMBEGA1UECgwKUEMg
+TW9uaXRvcjAeFw0yNjEyMzEyMDA3MzFaFw0zNjEyMjgyMDA3MzFaMDMxHDAaBgNV
+BAMME1BDIE1vbml0b3IgTG9jYWwgQ0ExEzARBgNVBAoMClBDIE1vbml0b3IwggEi
+MA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQDBYQHtaoQMBXfl67ua/alAY9q8
+MTS+gUBTOMQGceqbhNFQAl8YzEfX9Z68RqyI8n+gEAHYfO9jelYpDewDAnUJekOh
+WdixBoSSditz6tX+NA+x3Z3JYZm7TPbiubxveCjXkCxxoC8cata+FDWahpBysklc
+/mcorDVxlP0dUWFDcoawohSccIbkvyAoYm9kTObaILEPE0KxNS7iPrPKCiPrHs6b
+UJC30Q/eEkQuIMGkFIuGFkLaXr2AmXnAcRniFHEenrjviftUTOXZPb5UUxas2lhW
+KfWdfEnQPT4r7K+h4SM2ZnzcDoZ3GEgxuiK3lPRm5AYWbV1mVKdPFOH27eR1AgMB
+AAGjYzBhMB0GA1UdDgQWBBSWdHiNRNBqS4rtQdDRh2jkJhifSTAfBgNVHSMEGDAW
+gBSWdHiNRNBqS4rtQdDRh2jkJhifSTAPBgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB
+/wQEAwIBBjANBgkqhkiG9w0BAQsFAAOCAQEAfn2UEPT73xJhT1FMPhxv/TB6Nkvm
+5F4X+mCqTqL8GJbHaCRDYMuwlgoOAzrTgxFa0kRh+MluhU5iu0MrdpM+D0vzT8KT
+iuS0T7+9mUtTFVsxsVXb19n+gJh2W2MGZ7aopgf0SYUktGBg/MelZ3xzV8vTxptF
+5Ixk+0Cm6XMO9/8IPw1d1je7GNLxE2jAjbv+DOReLzECOdmRaSS5A4vjQA/RupZp
+/lqVE67fcLAL28xlVX1XVq4Sdss3xxvNG/DjQZCIIAy48UtHri251/LR5jmjP7ib
+7ebLXQrI6hNawacA1JWRVVDEV4JHTMxzN5tEAwLxmeeunrQgtQZS4Z8zkg==
+-----END CERTIFICATE-----
+"""
+
+    /// 解析成 SecCertificate，只解析一次
+    static let localCAAnchors: [SecCertificate] = {
+        let b64 = localCAPEM
+            .components(separatedBy: .newlines)
+            .filter { !$0.hasPrefix("-----") }
+            .joined()
+        guard let der = Data(base64Encoded: b64),
+              let cert = SecCertificateCreateWithData(nil, der as CFData) else { return [] }
+        return [cert]
+    }()
 
     private func handle(_ challenge: URLAuthenticationChallenge,
                         _ completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
@@ -33,9 +70,27 @@ final class TLSTrustDelegate: NSObject, URLSessionDelegate, URLSessionTaskDelega
             return
         }
         var cfErr: CFError?
-        let trusted = SecTrustEvaluateWithError(trust, &cfErr)
+        if SecTrustEvaluateWithError(trust, &cfErr) {
+            TLSTrustDelegate.lastChallenge = "系统信任"
+            completionHandler(.useCredential, URLCredential(trust: trust))
+            return
+        }
         let reason: String = cfErr.map { (CFErrorCopyDescription($0) as String?) ?? "-" } ?? "-"
-        TLSTrustDelegate.lastChallenge = "已放行(系统评估=\(trusted ? 1 : 0) \(reason.prefix(60)))"
+        // 系统不信任（局域网自签）：把锚定证书换成内置 CA 再评估一次，通过才算可信
+        if !TLSTrustDelegate.localCAAnchors.isEmpty {
+            SecTrustSetAnchorCertificates(trust, TLSTrustDelegate.localCAAnchors as CFArray)
+            SecTrustSetAnchorCertificatesOnly(trust, true)
+            var pinErr: CFError?
+            if SecTrustEvaluateWithError(trust, &pinErr) {
+                TLSTrustDelegate.lastChallenge = "已用内置CA锚定通过(系统原本:\(reason.prefix(48)))"
+                completionHandler(.useCredential, URLCredential(trust: trust))
+                return
+            }
+            let pinReason: String = pinErr.map { (CFErrorCopyDescription($0) as String?) ?? "-" } ?? "-"
+            TLSTrustDelegate.lastChallenge = "锚定失败(系统:\(reason.prefix(36)) / 锚定:\(pinReason.prefix(48)))"
+        } else {
+            TLSTrustDelegate.lastChallenge = "内置CA解析失败(系统:\(reason.prefix(48)))"
+        }
         completionHandler(.useCredential, URLCredential(trust: trust))
     }
 
