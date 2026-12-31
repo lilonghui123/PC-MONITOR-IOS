@@ -13,6 +13,7 @@ PC Monitor 3.0 的 iOS 客户端（SwiftUI，iOS 17+，bundle id `com.pcmonitor.
 
 ## 最新版本
 
+- v3.9.6（build 44）：TLS 信任改为「内置 PC Monitor Local CA 锚定（pinning）」——系统评估失败时把锚定证书换成内置 CA 再评估，通过后才 useCredential（iOS 26 下系统不信任时直接放行会被 URLSession 无视并报 -1200）。服务端同期换成符合 Apple 规范的 CA+叶子证书（EKU serverAuth、CA:FALSE、有效期 397 天）。
 - v3.9.5（build 43）：3.9.4 的贴底通栏导航栏并入本版；Info.plist 增加 ATS 豁免（NSAllowsArbitraryLoads / NSAllowsLocalNetworking）与 NSLocalNetworkUsageDescription；TLS 信任代理先 SecTrustEvaluateWithError 再放行自签证书，并把 NSURLError/CFStream 码与证书挑战状态附在报错文字里便于定位 -1200。
 - v3.9.4（build 42）：底部导航栏从悬浮圆角胶囊改为贴底通栏实底导航栏（顶部细分隔线、等宽 6 项、点击切换）。
 - v3.9.3（build 41）：去掉液态玻璃效果，卡片/底栏/页面背景改为与 Android 一致的纯色扁平样式。
