@@ -101,6 +101,7 @@ struct DashboardView: View {
                     .foregroundStyle(p.textSecondary)
             }
         }
+        .padding(.top, 4)
     }
 
     private func deviceCard(_ p: PcPalette) -> some View {
@@ -124,6 +125,25 @@ struct DashboardView: View {
                 InfoRow(label: "连接状态",
                         value: model.wsConnected ? "实时推送中" : "轮询刷新",
                         valueColor: model.wsConnected ? p.normal : p.warning)
+                HStack {
+                    Button {
+                        model.setLiveActivityEnabled(!model.liveActivityEnabled)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: model.liveActivityEnabled ? "checkmark.circle.fill" : "circle")
+                            Text(model.liveActivityEnabled ? "灵动岛已开启 · 点按关闭" : "开启灵动岛实时显示")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .foregroundStyle(model.liveActivityEnabled ? p.accent : p.textSecondary)
+                        .background((model.liveActivityEnabled ? p.accent : p.textSecondary).opacity(0.12))
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
+                }
+                .padding(.top, 2)
             }
         }
     }
@@ -151,7 +171,7 @@ struct DashboardView: View {
             NavigationLink(value: MetricRoute.cpu) {
                 PcCard(padding: 12) {
                     MetricGauge(value: snap?.cpu.tempC, unit: "℃", caption: "CPU 温度", maxValue: 100,
-                                statusText: (snap?.cpu.tempC ?? 0) > 80 ? "偏高" : "正常")
+                                statusText: snap?.cpu.tempC == nil ? "暂无数据" : ((snap?.cpu.tempC ?? 0) > 80 ? "偏高" : "正常"))
                 }
             }.buttonStyle(.plain)
         }

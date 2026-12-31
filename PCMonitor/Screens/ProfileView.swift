@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.colorScheme) private var scheme
+    @ObservedObject private var laManager = LiveActivityManager.shared
 
     @State private var showServer = false
     @State private var serverDraft = SettingsStore.shared.serverURL
@@ -19,6 +20,7 @@ struct ProfileView: View {
                     account(p)
                     serverCard(p)
                     appearance(p)
+                    liveActivityCard(p)
                     security(p)
                     pushCard(p)
                     rulesCard(p)
@@ -187,6 +189,39 @@ struct ProfileView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(p.accent)
                     .disabled(model.effectiveDeviceId == nil)
+            }
+        }
+    }
+
+    private func liveActivityCard(_ p: PcPalette) -> some View {
+        PcCard {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionTitle(title: "灵动岛 / 实时活动", trailing: model.liveActivityEnabled ? "已开启" : "已关闭")
+                Toggle("在灵动岛显示电脑状态", isOn: Binding(
+                    get: { model.liveActivityEnabled },
+                    set: { model.setLiveActivityEnabled($0) }
+                ))
+                .tint(p.accent)
+                .foregroundStyle(p.textPrimary)
+                Text("上滑退出 App 或锁屏后：灵动岛左侧显示状态波形图标，右侧显示 CPU 温度；长按展开可看 CPU / 内存占用、上下行网速与报警数。锁屏也会同步显示一张监控卡片。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(p.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                InfoRow(label: "运行状态", value: laManager.lastStatus)
+                if let err = laManager.lastError {
+                    Text(err)
+                        .font(.system(size: 11))
+                        .foregroundStyle(p.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Button("立即开启 / 刷新灵动岛") {
+                    Task {
+                        model.setLiveActivityEnabled(true)
+                        await model.refreshLiveActivityNow()
+                    }
+                }
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(p.accent)
             }
         }
     }

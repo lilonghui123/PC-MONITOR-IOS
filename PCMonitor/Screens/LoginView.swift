@@ -47,8 +47,11 @@ struct LoginView: View {
                     .font(.system(size: 11))
                     .foregroundStyle(p.textSecondary)
             }
-            .padding(24)
-            .padding(.top, 30)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 32)
+            .padding(.top, 16)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
         }
         .background(PcBackground(palette: p).ignoresSafeArea())
     }

@@ -13,14 +13,17 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: PCMonitor
+      - path: Shared
+    dependencies:
+      - target: PCMonitorWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.pcmonitor.app
         PRODUCT_NAME: PCMonitor
-        MARKETING_VERSION: "3.9.6"
-        CURRENT_PROJECT_VERSION: "44"
+        MARKETING_VERSION: "3.9.7"
+        CURRENT_PROJECT_VERSION: "45"
         INFOPLIST_KEY_CFBundleDisplayName: "PC Monitor"
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_NSFaceIDUsageDescription: "用于解锁应用并保护设备数据"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
@@ -35,6 +38,14 @@ targets:
     info:
       path: PCMonitor/Info.plist
       properties:
+        NSSupportsLiveActivities: true
+        UILaunchScreen: {}
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.pcmonitor.app.liveactivity
+        CFBundleURLTypes:
+          - CFBundleURLName: com.pcmonitor.app
+            CFBundleURLSchemes:
+              - pcmonitor
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
           NSAllowsLocalNetworking: true
@@ -42,3 +53,29 @@ targets:
     scheme:
       testTargets: []
 
+  PCMonitorWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: PCMonitorWidgets
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pcmonitor.app.widgets
+        PRODUCT_NAME: PCMonitorWidgets
+        MARKETING_VERSION: "3.9.7"
+        CURRENT_PROJECT_VERSION: "45"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: PCMonitorWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: PCMonitorWidgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

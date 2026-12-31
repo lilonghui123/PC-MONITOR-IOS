@@ -46,6 +46,10 @@ struct RootView: View {
         }
         .task {
             model.bootstrap()
+            LiveActivityManager.shared.registerBackgroundTasks { [model] in
+                if let id = model.effectiveDeviceId { await model.loadLatest(id) }
+                model.syncLiveActivity(force: true)
+            }
             if SettingsStore.shared.faceIDEnabled && model.isLoggedIn {
                 model.locked = true
             }
@@ -54,6 +58,16 @@ struct RootView: View {
             if newValue == .background && SettingsStore.shared.faceIDEnabled && model.isLoggedIn {
                 model.locked = true
             }
+            if newValue == .background, model.isLoggedIn {
+                model.syncLiveActivity(force: true)
+                LiveActivityManager.shared.scheduleBackgroundRefresh(earliest: 180)
+            } else if newValue == .active, model.isLoggedIn {
+                model.syncLiveActivity(force: true)
+            }
+        }
+        .onOpenURL { url in
+            guard url.scheme == "pcmonitor" else { return }
+            tab = .home
         }
     }
 

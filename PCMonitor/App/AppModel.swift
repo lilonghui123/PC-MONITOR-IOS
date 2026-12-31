@@ -30,6 +30,7 @@ final class AppModel: ObservableObject {
     @Published var locked = false
     @Published var history: [String: [HistoryPoint]] = [:]
     @Published var pushStatus: APIClient.PushStatus?
+    @Published var liveActivityEnabled: Bool = SettingsStore.shared.liveActivityEnabled
 
     private let api = APIClient.shared
     private let realtime = RealtimeClient()
@@ -149,6 +150,7 @@ final class AppModel: ObservableObject {
         alarms = []
         history = [:]
         isLoggedIn = false
+        Task { await LiveActivityManager.shared.endAll() }
     }
 
     // MARK: 数据刷新
@@ -192,6 +194,7 @@ final class AppModel: ObservableObject {
             snapshot = latest.data
             online = latest.online
             lastReceived = latest.receivedAt
+            syncLiveActivity()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -263,6 +266,74 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func deleteAlarm(_ alarm: Alarm) async {
+        do {
+            try await api.deleteAlarm(id: alarm.id)
+            await loadAlarms()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func deleteAllAlarms() async {
+        do {
+            try await api.deleteAllAlarms(deviceId: nil)
+            await loadAlarms()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    // MARK: 灵动岛 / 实时活动
+
+    func setLiveActivityEnabled(_ enabled: Bool) {
+        liveActivityEnabled = enabled
+        SettingsStore.shared.liveActivityEnabled = enabled
+        if enabled {
+            Task { await LiveActivityManager.shared.sync(
+                deviceId: effectiveDeviceId ?? "",
+                deviceName: selectedDevice?.name ?? "PC Monitor",
+                online: online,
+                snapshot: snapshot,
+                unackedAlarms: unackedCount,
+                force: true
+            ) }
+        } else {
+            Task { await LiveActivityManager.shared.endAll() }
+        }
+    }
+
+    func syncLiveActivity(force: Bool = false) {
+        guard liveActivityEnabled, isLoggedIn else { return }
+        let devId = effectiveDeviceId ?? ""
+        let devName = selectedDevice?.name ?? "PC Monitor"
+        let isOnline = online
+        let snap = snapshot
+        let unacked = unackedCount
+        Task { @MainActor in
+            await LiveActivityManager.shared.sync(deviceId: devId,
+                                                  deviceName: devName,
+                                                  online: isOnline,
+                                                  snapshot: snap,
+                                                  unackedAlarms: unacked,
+                                                  force: force)
+        }
+    }
+
+    func refreshLiveActivityNow() async {
+        guard liveActivityEnabled else {
+            await LiveActivityManager.shared.endAll()
+            return
+        }
+        if let id = effectiveDeviceId { await loadLatest(id) }
+        await LiveActivityManager.shared.sync(deviceId: effectiveDeviceId ?? "",
+                                              deviceName: selectedDevice?.name ?? "PC Monitor",
+                                              online: online,
+                                              snapshot: snapshot,
+                                              unackedAlarms: unackedCount,
+                                              force: true)
+    }
+
     func setTheme(_ mode: AppThemeMode) {
         themeMode = mode
         SettingsStore.shared.themeMode = mode
@@ -317,6 +388,7 @@ final class AppModel: ObservableObject {
             online = evt.online
             lastReceived = evt.receivedAt
             NetTrend.shared.append(down: evt.data.network.downBps, ts: evt.data.ts)
+            syncLiveActivity()
             if let index = devices.firstIndex(where: { $0.id == evt.deviceId }) {
                 let old = devices[index]
                 let summary = DeviceSummary(cpu: evt.data.cpu.usage,
@@ -341,6 +413,7 @@ final class AppModel: ObservableObject {
                                             summary: old.summary)
             }
             if id == effectiveDeviceId { online = isOnline }
+            syncLiveActivity(force: true)
             Task { await loadAlarms() }
         case let .alarm(alarm):
             alarms.insert(alarm, at: 0)

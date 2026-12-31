@@ -315,6 +315,16 @@ final class APIClient {
         _ = try await session.data(for: makeRequest("api/alarms/ack", method: "POST", body: body))
     }
 
+    func deleteAlarm(id: Int) async throws {
+        _ = try await send(makeRequest("api/alarms/\(id)", method: "DELETE"), as: ActionOk.self)
+    }
+
+    func deleteAllAlarms(deviceId: String? = nil) async throws {
+        var query: [URLQueryItem] = []
+        if let deviceId { query.append(URLQueryItem(name: "device_id", value: deviceId)) }
+        _ = try await send(makeRequest("api/alarms", method: "DELETE", query: query), as: ActionOk.self)
+    }
+
     func pairingCode() async throws -> PairCodeResponse {
         try await send(makeRequest("api/devices/pairing-code", method: "POST"), as: PairCodeResponse.self)
     }
@@ -487,6 +497,11 @@ final class SettingsStore {
     var themeMode: AppThemeMode {
         get { AppThemeMode(rawValue: defaults.integer(forKey: "theme_mode")) ?? .system }
         set { defaults.set(newValue.rawValue, forKey: "theme_mode") }
+    }
+
+    var liveActivityEnabled: Bool {
+        get { defaults.object(forKey: "live_activity_enabled") as? Bool ?? true }
+        set { defaults.set(newValue, forKey: "live_activity_enabled") }
     }
 
     var faceIDEnabled: Bool {
