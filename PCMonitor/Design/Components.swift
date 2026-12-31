@@ -111,17 +111,14 @@ struct StatusDot: View {
     }
 }
 
-// MARK: - 底部 Dock（扁平底栏，可左右滑动切页）
+// MARK: - 底部导航栏（贴底通栏、扁平样式）
 
-/// 底部 Dock：纯色实底条 + 选中项纯色底块（去掉了液态玻璃的毛玻璃/折射/拖尾光晕/拉伸变形）。
-/// 手指左右滑动时底块跟手移动，松手后按弹簧落入最近的图标；不拖动时就是普通点选。
+/// 底部导航栏：贴住屏幕底部的通栏实底条（顶部一条 0.5pt 分隔线），6 个入口等宽排布，
+/// 选中项用主色高亮；不再使用悬浮胶囊/圆角浮动条，也不再做跟手拖动。
 struct PcDock: View {
     @Binding var selection: RootView.Tab
     var unackedCount: Int = 0
     @Environment(\.colorScheme) private var scheme
-
-    /// 拖动中的底块中心；nil 表示归位到当前选中项。
-    @State private var dragCenter: CGFloat? = nil
 
     private struct Item {
         let tab: RootView.Tab
@@ -140,56 +137,35 @@ struct PcDock: View {
         ]
     }
 
-    private let dockHeight: CGFloat = 52
-
     var body: some View {
         let p = Palette.forColorScheme(scheme)
-        GeometryReader { geo in
-            let cellW = geo.size.width / CGFloat(items.count)
-            let activeIndex = CGFloat(items.firstIndex(where: { $0.tab == selection }) ?? 0)
-            let restX = activeIndex * cellW + cellW / 2
-            let x = dragCenter ?? restX
-            let pillW = cellW - 7
-            let midY = geo.size.height / 2
-
-            ZStack {
-                // 选中态底块：纯色圆角矩形，拖动时跟手移动
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(p.accent.opacity(0.16))
-                    .frame(width: pillW, height: 40)
-                    .position(x: x, y: midY)
-
-                HStack(spacing: 0) {
-                    ForEach(items, id: \.title) { item in
-                        itemView(item, palette: p, active: selection == item.tab)
-                            .frame(width: cellW)
-                    }
+        HStack(spacing: 0) {
+            ForEach(items, id: \.title) { item in
+                Button {
+                    guard selection != item.tab else { return }
+                    selectionHaptic()
+                    selection = item.tab
+                } label: {
+                    itemView(item, palette: p, active: selection == item.tab)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        guard abs(value.translation.width) > 5 else { return }
-                        dragCenter = min(max(value.location.x, cellW / 2), geo.size.width - cellW / 2)
-                    }
-                    .onEnded { value in
-                        let raw = Int(floor(value.location.x / cellW))
-                        let target = min(max(raw, 0), items.count - 1)
-                        let tab = items[target].tab
-                        if tab != selection { selectionHaptic() }
-                        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
-                            selection = tab
-                            dragCenter = nil
-                        }
-                    }
-            )
         }
-        .frame(height: dockHeight)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 6)
-        .modifier(PcCardSurface(palette: p, radius: 32))
+        .padding(.top, 7)
+        .padding(.bottom, 3)
+        .frame(maxWidth: .infinity)
+        .background(alignment: .top) {
+            Rectangle()
+                .fill(p.card)
+                .ignoresSafeArea(edges: .bottom)
+        }
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(p.border)
+                .frame(height: 0.5)
+        }
     }
 
     @ViewBuilder
@@ -197,32 +173,27 @@ struct PcDock: View {
         VStack(spacing: 3) {
             ZStack(alignment: .topTrailing) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 19, weight: active ? .semibold : .regular))
-                    .frame(height: 23)
+                    .font(.system(size: 21, weight: active ? .semibold : .regular))
+                    .frame(height: 24)
                 if item.tab == .alarms && unackedCount > 0 {
                     Circle()
                         .fill(p.danger)
                         .frame(width: 7, height: 7)
-                        .offset(x: 6, y: -3)
+                        .offset(x: 7, y: -2)
                 }
             }
             Text(item.title)
-                .font(.system(size: 9.5, weight: active ? .semibold : .regular))
+                .font(.system(size: 10.5, weight: active ? .semibold : .regular))
         }
-        .foregroundStyle(active ? p.accent : p.textSecondary.opacity(0.85))
-        .padding(.vertical, 7)
-        .contentShape(Rectangle())
+        .foregroundStyle(active ? p.accent : p.textSecondary)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction {
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                selection = item.tab
-            }
-        }
     }
 
     private func selectionHaptic() {
         #if canImport(UIKit)
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.9)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.8)
         #endif
     }
 }

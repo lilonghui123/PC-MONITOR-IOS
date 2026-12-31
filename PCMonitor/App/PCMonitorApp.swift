@@ -81,9 +81,6 @@ struct RootView: View {
         .tint(Palette.forColorScheme(scheme).accent)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             PcDock(selection: $tab, unackedCount: model.unackedCount)
-                .padding(.horizontal, 16)
-                .padding(.top, 6)
-                .padding(.bottom, 2)
         }
     }
 }
