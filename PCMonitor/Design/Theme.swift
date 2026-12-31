@@ -85,33 +85,12 @@ extension Color {
     }
 }
 
-/// 页面背景：底色 + 两团柔光，给上层 Liquid Glass 卡片提供折射/取色来源。
-/// Page background: base color plus two soft glows, so the Liquid Glass cards above
-/// have something to refract and tint.
+/// 页面背景：纯底色（去掉液态玻璃后不再需要给卡片提供折射来源的柔光斑，也省掉大半径模糊的开销）。
 struct PcBackground: View {
     let palette: PcPalette
 
     var body: some View {
-        GeometryReader { geo in
-            ZStack {
-                palette.background
-                Circle()
-                    .fill(palette.accent.opacity(0.26))
-                    .frame(width: geo.size.width * 0.85)
-                    .blur(radius: 95)
-                    .offset(x: -geo.size.width * 0.28, y: -geo.size.height * 0.26)
-                Circle()
-                    .fill(palette.accentDim.opacity(0.22))
-                    .frame(width: geo.size.width * 0.75)
-                    .blur(radius: 85)
-                    .offset(x: geo.size.width * 0.30, y: geo.size.height * 0.30)
-                Circle()
-                    .fill(palette.normal.opacity(0.10))
-                    .frame(width: geo.size.width * 0.45)
-                    .blur(radius: 70)
-                    .offset(x: geo.size.width * 0.34, y: -geo.size.height * 0.36)
-            }
-        }
+        palette.background
     }
 }
 

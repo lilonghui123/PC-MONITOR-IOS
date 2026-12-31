@@ -19,12 +19,8 @@ struct PcCard<Content: View>: View {
     }
 }
 
-/// 卡片表面：液态玻璃（Liquid Glass）质感。
-/// 半透明超薄材质 + 品牌色折射渐变 + 顶部弧形高光带 + 渐变描边 + 双层阴影；
-/// 背后的 PcBackground 光斑会透进卡片，形成真实折射感。
-/// Card surface with a Liquid Glass look: ultra-thin material, tinted refracting
-/// gradient, an arc highlight band at the top, a gradient hairline border and
-/// layered shadows. The glows from PcBackground show through the glass.
+/// 卡片表面：纯色实底卡片（与 Android 一致的扁平风格）。
+/// 不使用毛玻璃 / 折射渐变 / 高光带 / 彩色阴影，只有卡片底色 + 1px 描边。
 struct PcCardSurface: ViewModifier {
     let palette: PcPalette
     var radius: CGFloat = 18
@@ -32,47 +28,13 @@ struct PcCardSurface: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(.ultraThinMaterial)
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    palette.accent.opacity(0.18),
-                                    Color.white.opacity(0.03),
-                                    palette.accentDim.opacity(0.12)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    Capsule()
-                        .fill(Color.white.opacity(0.20))
-                        .frame(height: 16)
-                        .blur(radius: 10)
-                        .offset(y: -radius * 0.55)
-                        .padding(.horizontal, 24)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(palette.card)
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.45),
-                                Color.white.opacity(0.06),
-                                palette.accent.opacity(0.30)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
+                    .strokeBorder(palette.border, lineWidth: 1)
             }
-            .shadow(color: Color.black.opacity(0.35), radius: 20, x: 0, y: 12)
-            .shadow(color: palette.accent.opacity(0.12), radius: 1, x: 0, y: 0)
     }
 }
 
@@ -149,24 +111,17 @@ struct StatusDot: View {
     }
 }
 
-// MARK: - 底部 Dock（液态玻璃悬浮条，带液态滑动）
+// MARK: - 底部 Dock（扁平底栏，可左右滑动切页）
 
-/// 自绘底部 Dock：胶囊形液态玻璃 + 可拖动的液滴高亮 + 拖尾光晕 + 过期高光。
-/// 手指在 Dock 上左右滑动时，高亮胶囊跟手移动并随速度拉长，松手后按弹簧
-/// 落入最近的图标；不拖动时就是普通点选。
-/// Hand-rolled Liquid Glass dock with a draggable "liquid pill": the highlight
-/// follows your finger, stretches with drag velocity, and springs to the nearest
-/// item on release.
+/// 底部 Dock：纯色实底条 + 选中项纯色底块（去掉了液态玻璃的毛玻璃/折射/拖尾光晕/拉伸变形）。
+/// 手指左右滑动时底块跟手移动，松手后按弹簧落入最近的图标；不拖动时就是普通点选。
 struct PcDock: View {
     @Binding var selection: RootView.Tab
     var unackedCount: Int = 0
     @Environment(\.colorScheme) private var scheme
 
-    /// 拖动中的胶囊中心；nil 表示归位到当前选中项。
+    /// 拖动中的底块中心；nil 表示归位到当前选中项。
     @State private var dragCenter: CGFloat? = nil
-    /// 拖动拉伸系数（1.0 = 未拉长）。
-    @State private var stretch: CGFloat = 1.0
-    @State private var isDragging = false
 
     private struct Item {
         let tab: RootView.Tab
@@ -194,51 +149,15 @@ struct PcDock: View {
             let activeIndex = CGFloat(items.firstIndex(where: { $0.tab == selection }) ?? 0)
             let restX = activeIndex * cellW + cellW / 2
             let x = dragCenter ?? restX
-            let pillW = (cellW - 7) * stretch
+            let pillW = cellW - 7
             let midY = geo.size.height / 2
 
             ZStack {
-                // 拖尾光晕：胶囊移动时在下方拖出的一层品牌色柔光
-                Capsule()
-                    .fill(p.accent.opacity(isDragging ? 0.32 : 0.20))
-                    .frame(width: pillW * 1.04, height: 34)
-                    .blur(radius: 13)
-                    .position(x: x, y: midY)
-
-                // 液滴主体
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.34),
-                                p.accent.opacity(0.22),
-                                p.accentDim.opacity(0.15)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    .overlay(
-                        Capsule().strokeBorder(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.60), p.accent.opacity(0.30)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1
-                        )
-                    )
+                // 选中态底块：纯色圆角矩形，拖动时跟手移动
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(p.accent.opacity(0.16))
                     .frame(width: pillW, height: 40)
-                    .shadow(color: p.accent.opacity(isDragging ? 0.50 : 0.38), radius: 12, y: 2)
                     .position(x: x, y: midY)
-
-                // 液面高光：比胶囊稍慢跟上，形成黏滞的流动感
-                Capsule()
-                    .fill(Color.white.opacity(isDragging ? 0.32 : 0.20))
-                    .frame(width: pillW * 0.68, height: 5)
-                    .blur(radius: 3)
-                    .position(x: x, y: midY - 11)
-                    .animation(.spring(response: 0.46, dampingFraction: 0.78), value: x)
 
                 HStack(spacing: 0) {
                     ForEach(items, id: \.title) { item in
@@ -252,9 +171,7 @@ struct PcDock: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
-                        isDragging = true
                         guard abs(value.translation.width) > 5 else { return }
-                        stretch = 1 + min(abs(value.translation.width) / 260, 0.14)
                         dragCenter = min(max(value.location.x, cellW / 2), geo.size.width - cellW / 2)
                     }
                     .onEnded { value in
@@ -262,11 +179,9 @@ struct PcDock: View {
                         let target = min(max(raw, 0), items.count - 1)
                         let tab = items[target].tab
                         if tab != selection { selectionHaptic() }
-                        withAnimation(.spring(response: 0.38, dampingFraction: 0.72, blendDuration: 0.2)) {
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
                             selection = tab
                             dragCenter = nil
-                            stretch = 1
-                            isDragging = false
                         }
                     }
             )
