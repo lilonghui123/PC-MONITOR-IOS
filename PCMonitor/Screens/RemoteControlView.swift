@@ -11,9 +11,6 @@ struct RemoteControlView: View {
     @State private var deviceName = "-"
     @State private var audioAvailable = true
     @State private var devices: [AudioDeviceInfo] = []
-    @State private var displays: [ScreenDisplayInfo] = []
-    @State private var displayIndex = 0
-    @State private var screenRunning = false
     @State private var screenPower: ScreenPowerStatus?
     @State private var screenPowerBusy = false
     @State private var busy = false
@@ -28,7 +25,6 @@ struct RemoteControlView: View {
             ScrollView {
                 VStack(spacing: 14) {
                     audioCard(p)
-                    screenCard(p)
                     screenPowerCard(p)
                     clipboardCard(p)
                     powerCard(p)
@@ -129,37 +125,6 @@ struct RemoteControlView: View {
                         .buttonStyle(.plain)
                     }
                 }
-            }
-        }
-    }
-
-    private func screenCard(_ p: PcPalette) -> some View {
-        PcCard {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionTitle(title: "远程桌面", trailing: screenRunning ? "会话进行中" : "未开始")
-                ForEach(displays) { d in
-                    Button {
-                        displayIndex = d.index
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: displayIndex == d.index ? "inset.rectangle.fill" : "rectangle")
-                                .foregroundStyle(displayIndex == d.index ? p.accent : p.textSecondary)
-                            Text("屏\(d.index + 1) \(d.width)x\(d.height)\(d.primary ? " · 主屏" : "")")
-                                .font(.system(size: 13))
-                                .foregroundStyle(p.textPrimary)
-                            Spacer()
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-                HStack(spacing: 10) {
-                    button(p, title: screenRunning ? "停止" : "开始", tint: screenRunning ? p.warning : p.accent) {
-                        Task { await toggleScreen() }
-                    }
-                }
-                Text("iOS 端点开始后在电脑端确认授权；画面帧渲染通道尚未在 iPhone 真机验证（本仓库仅提供信令与命令通道）。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(p.textSecondary)
             }
         }
     }
@@ -291,14 +256,6 @@ struct RemoteControlView: View {
         guard let id = model.effectiveDeviceId else { return }
         await loadAudio(id)
         await loadScreenPower(id)
-        do {
-            let info = try await api.screenInfo(deviceId: id)
-            displays = info.displays
-            if let primary = info.displays.first(where: { $0.primary }) { displayIndex = primary.index }
-            else { displayIndex = info.displays.first?.index ?? 0 }
-        } catch {
-            message = "显示器信息：\(error.localizedDescription)"
-        }
     }
 
     private func loadAudio(_ id: String) async {
@@ -356,23 +313,6 @@ struct RemoteControlView: View {
         await withBusy {
             _ = try await api.setAudioOutputDevice(deviceId: id, audioDeviceId: devId)
             return "已切换输出设备"
-        }
-    }
-
-    private func toggleScreen() async {
-        guard let id = model.effectiveDeviceId else { return }
-        if screenRunning {
-            await withBusy {
-                _ = try await api.screenStop(deviceId: id)
-                return "会话已停止"
-            }
-            screenRunning = false
-        } else {
-            await withBusy {
-                _ = try await api.screenStart(deviceId: id, displayIndex: displayIndex)
-                return "已请求授权，请在电脑上确认"
-            }
-            screenRunning = true
         }
     }
 

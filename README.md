@@ -13,6 +13,8 @@ PC Monitor 3.0 的 iOS 客户端（SwiftUI，iOS 17+，bundle id `com.pcmonitor.
 
 ## 最新版本
 
+- v3.9.8（build 46）：按用户要求删除 iOS「远程」页里的「远程桌面」卡片（原来只有显示器选择与开始/停止信令、无法渲染画面的占位卡片），同时移除其页面状态与进入页面的显示器信息请求；保留音频、屏幕息屏、剪贴板同步、电源、状态卡片，灵动岛功能不变。安卓端远程桌面未改动。
+
 - v3.9.7（build 45）：适配 iPhone Air 灵动岛与顶部安全区——新增 ActivityKit 实时活动 + Widget 扩展（PCMonitorWidgets），灵动岛收起态左侧状态波形、右侧 CPU 温度，展开态显示 CPU / 内存 / 上下行网速与报警数，锁屏同步显示监控卡片；首页设备卡片与「我的」页均可开关/立即刷新，支持退后台定时刷新与点击灵动岛跳回首页；Info.plist 增加 `NSSupportsLiveActivities` 与 `UILaunchScreen`；顺手修正 CPU 温度无数据时误显「正常」；报警页支持单条删除（右上角 ×）与清空全部（服务端已上线 DELETE /api/alarms 接口）。
 
 - v3.9.6（build 44）：TLS 信任改为「内置 PC Monitor Local CA 锚定（pinning）」——系统评估失败时把锚定证书换成内置 CA 再评估，通过后才 useCredential（iOS 26 下系统不信任时直接放行会被 URLSession 无视并报 -1200）。服务端同期换成符合 Apple 规范的 CA+叶子证书（EKU serverAuth、CA:FALSE、有效期 397 天）。
@@ -26,4 +28,5 @@ PC Monitor 3.0 的 iOS 客户端（SwiftUI，iOS 17+，bundle id `com.pcmonitor.
 
 - 未签名 IPA 无法直接安装，需用 Apple 开发者证书（Sideloadly / AltStore / Xcode 等）重签。
 - 旧域名 `pc.3332626.xyz` 的隧道已下线，请使用 `https://pc3.3332626.xyz`。
+
 
