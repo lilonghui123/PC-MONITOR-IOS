@@ -336,7 +336,7 @@ final class APIClient {
         return try await send(makeRequest("api/power/action", method: "POST", body: body), as: ActionOk.self)
     }
 
-    // MARK: 3.8.1 显示器息屏（远程息屏 / 亮屏，对齐 Android 3.8.1）
+    // MARK: 3.9.2 显示器息屏（远程息屏 / 亮屏，对齐 Android 3.8.1 的会话内息屏）
 
     func screenPowerStatus(deviceId: String) async throws -> ScreenPowerStatus {
         try await send(makeRequest("api/screen-power/status",

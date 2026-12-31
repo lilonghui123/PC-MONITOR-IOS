@@ -103,7 +103,7 @@ struct ActionOk: Decodable {
     var reason: String?
 }
 
-// MARK: - 3.8.1 显示器息屏（对应服务端 /api/screen-power/status）
+// MARK: - 显示器息屏（对应服务端 /api/screen-power/status）
 
 struct ScreenPowerStatus: Decodable {
     var power: String
